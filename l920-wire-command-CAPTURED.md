@@ -1,0 +1,192 @@
+# L920 `set_lighting_effect` — confirmed on-device capture
+
+**How captured:** Tapo 3.23.114 running on a rooted Android 11 x86 emulator (ARM→x86
+translation), frida-server 17.23.2, Frida hook on `com.google.gson.Gson.toJson(Object)`.
+Payloads are the **plaintext JSON built in-app, before KLAP/AES encryption**. Effect
+applied from the app UI: **"Aurora"**.
+
+Device: L920 RGBIC strip, controlled over the TP-Link cloud (emulator not on the LAN).
+
+---
+
+## 1. The lighting-effect params object (the exact bytes)
+
+This is the serialized `LightingEffectData` bean — the `params` payload of the
+`set_lighting_effect` device method. Captured verbatim (field order as sent):
+
+```json
+{
+  "custom": 0,
+  "expansion_strategy": 1,
+  "type": "sequence",
+  "repeat_times": 0,
+  "transition": 1500,
+  "display_colors": [[120,100,100],[240,100,100],[260,100,100],[280,100,100]],
+  "segments": [0],
+  "spread": 7,
+  "duration": 0,
+  "sequence": [[120,100,100],[240,100,100],[260,100,100],[280,100,100]],
+  "brightness": 100,
+  "enable": 1,
+  "name": "Aurora",
+  "id": "TapoStrip_1MClvV18i15Jq3bvJVf0eP",
+  "direction": 4
+}
+```
+
+## 2. Full device SMART command (envelope from static analysis + captured params)
+
+The method name `set_lighting_effect` comes from static analysis (DEX string, 7 hits);
+the `params` object above is the captured runtime value:
+
+```json
+{
+  "method": "set_lighting_effect",
+  "params": { ...the object in section 1... }
+}
+```
+
+## 3. Cloud device-shadow form (the path actually used here)
+
+Because the emulator reaches the L920 through the TP-Link cloud, the app wrote the
+effect into the cloud IoT **device shadow** as a *desired* state. Captured verbatim:
+
+```json
+{
+  "reportedChanged": false,
+  "reportedChangedPropList": [],
+  "state": {
+    "desired": {
+      "lighting_effect": { ...same fields as section 1... }
+    }
+  },
+  "version": 177
+}
+```
+
+The cloud then relays `set_lighting_effect` to the device and the device reports back
+(`state.reported.lighting_effect`, with `on:true`, `hue:184`, `brightness:50`, etc.).
+
+---
+
+## Field decoding (Aurora)
+
+| Field | Value | Meaning |
+|---|---|---|
+| `type` | `"sequence"` | colors play as an ordered sequence across segments |
+| `display_colors` / `sequence` | 4 × `[H,S,B]` | `[120,100,100]`=green, `[240,100,100]`=blue, `[260,100,100]`=blue-violet, `[280,100,100]`=violet |
+| `transition` | `1500` | 1.5 s crossfade between colors |
+| `spread` | `7` | how far the color spreads along the strip |
+| `direction` | `4` | animation direction |
+| `expansion_strategy` | `1` | how colors expand across the segment array |
+| `segments` | `[0]` | 0 = apply across the whole strip |
+| `brightness` | `100` | effect brightness % |
+| `enable` | `1` | effect on |
+| `repeat_times` / `duration` | `0` / `0` | loop forever, no fixed duration |
+| `id` | `TapoStrip_…` | per-effect identifier |
+
+HSB = Hue 0–360, Saturation 0–100, Brightness 0–100 — matches the static
+`predefined_effects.json` color model exactly.
+
+## Cross-check vs. static model
+
+Every field name, type, and the HSB color encoding match the decompiled
+`LightingEffectData` bean and `predefined_effects.json`. The capture resolves what
+static analysis could not: the **method name is confirmed in use**, the params are
+sent **flat** (not wrapped in an inner `lighting_effect` key for the device SMART
+call), and the field **order** is as shown.
+
+> Note: a second object, `segment_effect` (name `"universe"`, `enable:0`), was also
+> serialized — a separate, disabled per-segment effect, not the Aurora apply.
+
+---
+
+# Second capture — "star" (a *segment* effect, different method)
+
+Applying **"star"** produced a different, simpler object than Aurora. Captured verbatim:
+
+```json
+{
+  "brightness": 50,
+  "custom": 0,
+  "enable": 1,
+  "display_colors": [[0, 0, 100, 0]],
+  "id": "TapoStrip_3yT4igiBxSouTdlEOi3XpK",
+  "name": "star"
+}
+```
+
+## Two distinct effect families on the L920 (RGBIC)
+
+The capture + a DEX string check show the strip has **two separate effect systems
+with two different device methods**:
+
+| | Sequence / animated effect | Segment effect |
+|---|---|---|
+| Example | Aurora | star, universe |
+| Device method | `set_lighting_effect` / `get_lighting_effect` | `apply_segment_effect_rule` / `get_segment_effect_rule` |
+| Color tuple | `[H,S,B]` (3) | `[H,S,B,seg]` (4 — trailing segment index) |
+| Fields | type, transition, direction, spread, segments, sequence, repeat_times, duration, … | brightness, custom, enable, display_colors, id, name (no animation params) |
+| Reported-state prop | `lighting_effect` | `segment_effect` |
+
+`star` = a single white color (`[0,0,100]` = H0 S0 B100) applied as a segment rule;
+the trailing `0` in the color tuple is the segment index.
+
+Related methods also present in the DEX: `set_dynamic_light_effect_rule_enable`,
+`edit_dynamic_light_effect_rule`, `get_dynamic_light_effect_rules`,
+`set_device_segment` / `get_device_segment`, `music_rhythm`.
+
+> Method names are confirmed as string literals in the app's DEX; the params objects
+> above are confirmed runtime captures. The hook sees the serialized params object,
+> not the `{"method":…,"params":…}` envelope (assembled/encrypted separately).
+
+---
+
+# Third capture — "Christmas" (`set_lighting_effect`, `type:"random"`)
+
+Same device method as Aurora (`set_lighting_effect`), but `type:"random"` exercises
+the full `LightingEffectData` bean — the range/background/seed fields that `"sequence"`
+leaves out. Captured verbatim:
+
+```json
+{
+  "type": "random",
+  "display_colors": [[136,98,100],[350,97,100]],
+  "backgrounds": [[136,98,75],[136,0,0],[350,0,100],[350,97,94]],
+  "hue_range": [136,146],
+  "saturation_range": [90,100],
+  "brightness_range": [50,100],
+  "init_states": [[136,0,100]],
+  "random_seed": 100,
+  "fadeoff": 2000,
+  "duration": 5000,
+  "transition": 0,
+  "expansion_strategy": 1,
+  "segments": [0],
+  "brightness": 100,
+  "enable": 1,
+  "name": "Christmas",
+  "id": "TapoStrip_5zkiG6avJ1IbhjiZbRlWvh"
+}
+```
+
+Colors: `[136,…]` = green, `[350,…]` = red (Christmas). A `"random"` effect samples
+each twinkle's Hue from `hue_range`, Saturation from `saturation_range`, Brightness
+from `brightness_range`, seeded by `random_seed`, with `fadeoff`/`duration` timing
+and `backgrounds` behind the sparkle.
+
+## `set_lighting_effect` field use by `type` (observed)
+
+| Field | `sequence` (Aurora) | `random` (Christmas) |
+|---|---|---|
+| `display_colors` | ✓ ordered palette | ✓ palette to draw from |
+| `sequence` | ✓ (= display_colors) | — |
+| `direction`, `spread` | ✓ | — |
+| `hue_range`, `saturation_range`, `brightness_range` | — | ✓ |
+| `backgrounds`, `init_states`, `random_seed`, `fadeoff` | — | ✓ |
+| `transition` | 1500 | 0 |
+| `duration`, `repeat_times` | 0 / 0 | 5000 / — |
+| `expansion_strategy`, `segments`, `brightness`, `enable`, `custom`, `name`, `id` | ✓ | ✓ |
+
+This matches the full `LightingEffectData` bean field list recovered statically — now
+with observed values for both effect `type`s.

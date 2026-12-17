@@ -1,0 +1,11 @@
+{
+  "mcpServers": {
+    "tapo-l920": {
+      "command": "D:\\projecs\\rea-work\\.venv\\Scripts\\python.exe",
+      "args": ["D:\\projecs\\rea-work\\agent\\tapo_l920_mcp.py"],
+      "env": {
+        "TAPO_HOST": "192.168.1.2"
+      }
+    }
+  }
+}

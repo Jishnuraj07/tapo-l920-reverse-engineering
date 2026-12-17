@@ -1,0 +1,20 @@
+# Large / copyrighted app binaries — do not redistribute
+*.xapk
+*.apk
+*.dex
+tapo-extract/
+tools/
+
+# TP-Link app assets / screenshots — kept locally, not redistributed
+l920-lighting-effects.json
+emulator-tapo.png
+
+# Python / Node deps / build output
+.venv/
+__pycache__/
+node_modules/
+*.compiled.js
+
+# OS cruft
+Thumbs.db
+.DS_Store
