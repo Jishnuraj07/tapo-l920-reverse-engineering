@@ -125,12 +125,37 @@ with two different device methods**:
 |---|---|---|
 | Example | Aurora | star, universe |
 | Device method | `set_lighting_effect` / `get_lighting_effect` | `apply_segment_effect_rule` / `get_segment_effect_rule` |
-| Color tuple | `[H,S,B]` (3) | `[H,S,B,seg]` (4 — trailing segment index) |
+| Color tuple | `[H,S,B]` (3) | `[H,S,B,0]` (4 — meaning of the 4th value unverified; see below) |
 | Fields | type, transition, direction, spread, segments, sequence, repeat_times, duration, … | brightness, custom, enable, display_colors, id, name (no animation params) |
 | Reported-state prop | `lighting_effect` | `segment_effect` |
 
-`star` = a single white color (`[0,0,100]` = H0 S0 B100) applied as a segment rule;
-the trailing `0` in the color tuple is the segment index.
+`star` = a single white color (`[0,0,100]` = H0 S0 B100) applied as a segment rule.
+
+### Correction: the 4th color value is not a segment index
+
+Earlier versions of this note said the trailing `0` in each segment color was the
+segment index. That was a guess, and a live test on the strip (L920, firmware 1.4.4)
+argues against it:
+
+| Payload sent with `apply_segment_effect_rule` | Strip's answer |
+|---|---|
+| New id `TapoStrip_…`, `custom: 1`, one color | **Rejected**: `PARAMS_ERROR (-1008)` |
+| Built-in `star` id, `custom: 0`, three colors `[[0,100,100,0],[0,0,100,0],[240,100,100,0]]` | **Accepted** |
+| `star` exactly as captured above | **Accepted** |
+
+After the three-color rule, `get_segment_effect_rule` reported all three colors back
+unchanged, each still ending in `0`. If the 4th value were a segment index, three
+different colors all at index 0 would conflict. Every segment color observed so far,
+from the app and from the strip, ends in `0`.
+
+What the value actually means is **still unverified**. The most likely reading is a
+color-temperature slot, where `0` means "use hue/saturation", the same convention as
+the `color_temp` field in `set_device_info`. That is an inference, not an observation.
+
+The test also shows that the strip only accepts segment rules on its **built-in
+presets**: custom colors work on the `star` preset id, but a newly generated id is
+rejected. The read-back confirms what the strip stored, not how it lays the colors out
+along the LEDs.
 
 Related methods also present in the DEX: `set_dynamic_light_effect_rule_enable`,
 `edit_dynamic_light_effect_rule`, `get_dynamic_light_effect_rules`,

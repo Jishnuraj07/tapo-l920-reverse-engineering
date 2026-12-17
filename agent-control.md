@@ -15,8 +15,11 @@ desktop, any MCP client) drive the strip using the protocol we reverse-engineere
   `light_segment_rules`.
 - Not yet tested against the strip itself, because that needs your TP-Link login,
   stored in Windows Credential Manager by running `agent/store_login.py`.
-- Segment effects: read-only for now (`get_segment_effect_rule`). Writing them
-  (`apply_segment_effect_rule`) waits until we've seen the live rule shape.
+- Segment effects: read-only in this server (`get_segment_effect_rule`). A later live
+  test found that `apply_segment_effect_rule` accepts custom colors only on a built-in
+  preset id (`star`), and rejects new ids with `PARAMS_ERROR`. See the correction in
+  `l920-wire-command-CAPTURED.md`. Writing is implemented in the follow-up project
+  [tapo-kasa-mcp](https://github.com/Jishnuraj07/tapo-kasa-mcp) (`segment_colors`).
 - Keep Third-Party Compatibility **on**. Turning it off likely brings TPAP back.
 
 ## What was verified

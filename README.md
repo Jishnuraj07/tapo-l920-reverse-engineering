@@ -24,7 +24,10 @@ The L920 exposes **two effect systems**, each its own device method:
   `segments`, `sequence`, `hue_range`/`saturation_range`/`brightness_range`,
   `backgrounds`, `init_states`, `random_seed`, `fadeoff`, …).
 - **Per-segment effects** → `apply_segment_effect_rule` / `get_segment_effect_rule`
-  (simpler: `display_colors` as `[H,S,B,seg]`, `brightness`, `enable`, `name`, `id`).
+  (simpler: `display_colors` as `[H,S,B,0]`, `brightness`, `enable`, `name`, `id`).
+  The 4th color value is not a segment index (an earlier guess); see the correction in
+  `l920-wire-command-CAPTURED.md`. The strip accepts custom colors only on a built-in
+  preset id such as `star`.
 
 Related methods seen in the DEX: `set_dynamic_light_effect_rule_enable`,
 `edit_dynamic_light_effect_rule`, `get_dynamic_light_effect_rules`,
