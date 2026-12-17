@@ -154,8 +154,26 @@ the `color_temp` field in `set_device_info`. That is an inference, not an observ
 
 The test also shows that the strip only accepts segment rules on its **built-in
 presets**: custom colors work on the `star` preset id, but a newly generated id is
-rejected. The read-back confirms what the strip stored, not how it lays the colors out
-along the LEDs.
+rejected. Checked by eye: three colors (red, green, blue) on the `star` preset show
+as **three separate bands** along the strip, in order.
+
+### How segment rules interact with the rest of the strip
+
+Observed on the same L920. "Enabled" is the rule's `enable` field, read back from the
+strip after each step.
+
+| Action | Segment rule afterwards |
+|---|---|
+| `apply_segment_effect_rule` with `enable: 1` | Enabled; also **turns the strip on** and stops a running `lighting_effect` |
+| `set_device_info` with hue/saturation | Disabled |
+| `set_device_info` with **only brightness** | Disabled |
+| `set_lighting_effect` (e.g. Aurora) | Disabled |
+| Power off, then on | Still enabled |
+| `apply_segment_effect_rule` with `enable: 0` | Disabled; the colors and brightness in that request are **ignored**, so the stored rule keeps its previous colors |
+
+`get_device_info` includes the current rule as `segment_effect`, so the state can be
+read without calling `get_segment_effect_rule`. While a rule is enabled, the plain
+`hue`/`saturation` in the device info are not what the strip displays.
 
 Related methods also present in the DEX: `set_dynamic_light_effect_rule_enable`,
 `edit_dynamic_light_effect_rule`, `get_dynamic_light_effect_rules`,
