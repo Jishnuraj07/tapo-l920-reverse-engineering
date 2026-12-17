@@ -153,9 +153,15 @@ color-temperature slot, where `0` means "use hue/saturation", the same conventio
 the `color_temp` field in `set_device_info`. That is an inference, not an observation.
 
 The test also shows that the strip only accepts segment rules on its **built-in
-presets**: custom colors work on the `star` preset id, but a newly generated id is
-rejected. Checked by eye: three colors (red, green, blue) on the `star` preset show
-as **three separate bands** along the strip, in order.
+presets**: custom colors are accepted on the `star` preset id, but a newly generated
+id is rejected.
+
+**Correction: `star` is a twinkling effect, not static bands.** An earlier version of
+this note said red/green/blue on the `star` preset showed as three bands. A closer
+look disproved that: with green, red and blue sent, the strip showed **twinkling white
+and blue**, not the colors as bands. Segment rules are the app's animated segment
+effects. The app's resources name their types: none, stacking, flicker, circulating,
+chasing, breathe, bloom. They are not a way to paint fixed colors.
 
 ### How segment rules interact with the rest of the strip
 
@@ -178,6 +184,43 @@ read without calling `get_segment_effect_rule`. While a rule is enabled, the pla
 Related methods also present in the DEX: `set_dynamic_light_effect_rule_enable`,
 `edit_dynamic_light_effect_rule`, `get_dynamic_light_effect_rules`,
 `set_device_segment` / `get_device_segment`, `music_rhythm`.
+
+---
+
+# Still color bands: the `static` lighting effect
+
+The app's lighting-effect type enum
+(`com.tplink.libtpnetwork.IoTNetwork.bean.lightstrip.lightingeffect.model.Type`) has
+four values: `RANDOM`, `SEQUENCE`, **`STATIC`**, `PULSE`. Its expansion enum
+(`ExpansionStrategy`) has `REPEAT` and `STRETCH`.
+
+Tested on the L920 (firmware 1.4.4) with `set_lighting_effect`, checking the read-back
+`lighting_effect.name` and then looking at the strip:
+
+| Payload | Strip |
+|---|---|
+| `type: "static"` with `display_colors`, `segments: [0]`, `expansion_strategy` 1 or 2, or all 50 segments listed | Replies OK but **keeps its previous effect** (ignored) |
+| `type: "sequence"` with `transition: 0`, `duration: 0`, `spread: 1` | Shows **one color at a time** over the whole strip |
+| `type: "static"` **plus the sequence fields** (below) | **Adopted; shows still red, white and blue bands** (checked by eye) |
+
+The body that works (`TapoStrip_` + 22 random alphanumerics as `id`):
+
+```json
+{
+  "custom": 1, "id": "TapoStrip_…", "name": "Agent bands", "enable": 1, "brightness": 100,
+  "type": "static", "segments": [0], "expansion_strategy": 1,
+  "display_colors": [[0, 100, 100], [0, 0, 100], [240, 100, 100]],
+  "sequence":       [[0, 100, 100], [0, 0, 100], [240, 100, 100]],
+  "transition": 0, "duration": 0, "direction": 1, "spread": 1, "repeat_times": 0
+}
+```
+
+**Dimming a running effect.** A plain `set_device_info {brightness}` drops a running
+lighting effect. `set_lighting_effect {"brightness": 40, "bAdjusted": 1}` dims the bands
+and keeps them, with `bAdjusted` as an **integer**. python-kasa 0.13.0 sends
+`"bAdjusted": true` here, and with that the bands were dropped. While an effect runs,
+`get_device_info` reports its brightness under `lighting_effect.brightness`. The
+top-level `brightness` is the plain light's.
 
 > Method names are confirmed as string literals in the app's DEX; the params objects
 > above are confirmed runtime captures. The hook sees the serialized params object,

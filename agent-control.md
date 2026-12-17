@@ -19,8 +19,10 @@ desktop, any MCP client) drive the strip using the protocol we reverse-engineere
   test found that `apply_segment_effect_rule` accepts custom colors only on a built-in
   preset id (`star`), and rejects new ids with `PARAMS_ERROR`. See the correction in
   `l920-wire-command-CAPTURED.md`, which also covers how segment rules interact with
-  colors, effects and power. Writing is implemented and checked by eye in the follow-up
-  project [tapo-kasa-mcp](https://github.com/Jishnuraj07/tapo-kasa-mcp) (`segment_colors`).
+  colors, effects and power. Segment rules turned out to be animated presets (`star`
+  twinkles), not fixed colors. Still color bands come from a `static` lighting effect
+  instead, implemented and checked by eye in the follow-up project
+  [tapo-kasa-mcp](https://github.com/Jishnuraj07/tapo-kasa-mcp) (`segment_colors`).
 - Keep Third-Party Compatibility **on**. Turning it off likely brings TPAP back.
 
 ## What was verified

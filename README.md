@@ -26,8 +26,10 @@ The L920 exposes **two effect systems**, each its own device method:
 - **Per-segment effects** → `apply_segment_effect_rule` / `get_segment_effect_rule`
   (simpler: `display_colors` as `[H,S,B,0]`, `brightness`, `enable`, `name`, `id`).
   The 4th color value is not a segment index (an earlier guess); see the correction in
-  `l920-wire-command-CAPTURED.md`. The strip accepts custom colors only on a built-in
-  preset id such as `star`, and shows them as bands along the strip.
+  `l920-wire-command-CAPTURED.md`. These are the app's animated segment presets (`star`
+  twinkles); the strip accepts custom colors only on a built-in preset id.
+- **Still color bands** → `set_lighting_effect` with `type: "static"` plus the sequence
+  fields (verified by eye); see "Still color bands" in `l920-wire-command-CAPTURED.md`.
 
 Related methods seen in the DEX: `set_dynamic_light_effect_rule_enable`,
 `edit_dynamic_light_effect_rule`, `get_dynamic_light_effect_rules`,
